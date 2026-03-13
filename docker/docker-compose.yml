@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:14-alpine
+    container_name: first-container-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 12345
+      POSTGRES_DB: love_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    container_name: first-container-redis
+    ports:
+      - "6379:6379"
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: first-container
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ../:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+    environment:
+      - DATABASE_URL=postgres://postgres:12345@db:5432/love_db
+
+  celery_worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: first-container-celery
+    command: celery -A love worker -l info
+    volumes:
+      - ../:/app
+    depends_on:
+      - db
+      - redis
+
+  telegram_bot:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: first-container-telegram
+    command: python manage.py bot
+    volumes:
+      - ../:/app
+    depends_on:
+      - db
+      - redis
+
+volumes:
+  postgres_data:
